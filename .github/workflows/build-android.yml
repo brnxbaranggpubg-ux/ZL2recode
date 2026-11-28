@@ -1,0 +1,137 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zl2-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test, build and scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned ZalithLauncher2 source
+        uses: actions/checkout@v7
+        with:
+          repository: ZalithLauncher/ZalithLauncher2
+          ref: 2.8.2
+          path: upstream
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: upstream/gradle/libs.versions.toml
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare recode source and verify Local account code
+        run: python3 tools/prepare_source.py upstream
+
+      - name: Install Android NDK and accept licenses
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "ndk;25.2.9519653"
+
+      - name: Scan source tree with ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          sudo freshclam
+          sudo clamscan --recursive --infected --no-summary upstream
+
+      - name: Run unit tests and build debug APK
+        working-directory: upstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :ZalithLauncher:testDebugUnitTest \
+            :ZalithLauncher:assembleDebug
+
+      - name: Verify APK package ID and signature
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find upstream/ZalithLauncher/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+
+          ACTUAL_ID="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          echo "Detected application ID: $ACTUAL_ID"
+          test "$ACTUAL_ID" = "com.zl2github.zalithlauncher2"
+
+          "$APKSIGNER" verify --verbose "$APK"
+
+          mkdir -p dist
+          cp "$APK" dist/com.zl2github.zalithlauncher2.apk
+          sha256sum dist/com.zl2github.zalithlauncher2.apk > dist/SHA256SUMS.txt
+
+      - name: Scan final APK with ClamAV
+        run: sudo clamscan --infected --no-summary dist/com.zl2github.zalithlauncher2.apk
+
+      - name: Upload APK and scan checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZL2recode-APK
+          path: |
+            dist/com.zl2github.zalithlauncher2.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish APK release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v7
+        with:
+          name: ZL2recode-APK
+          path: dist
+
+      - name: Publish versioned GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_NUMBER="$(printf '%03d' "$GITHUB_RUN_NUMBER")"
+          TAG="v2.8.2-zl2-${BUILD_NUMBER}"
+          gh release create "$TAG" \
+            dist/com.zl2github.zalithlauncher2.apk \
+            dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ZL2 Recode ${TAG}" \
+            --notes "Debug build based on ZalithLauncher2 2.8.2. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID and APK signature, and scanned the source and APK with ClamAV."
