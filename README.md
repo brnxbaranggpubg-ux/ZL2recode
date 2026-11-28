@@ -7,6 +7,7 @@ An Android build wrapper for **ZalithLauncher2 2.8.2**, with a separate applicat
 ## What this repository changes
 
 - Builds from the upstream `2.8.2` source tag.
+- Produces an ARM64-only APK (`arm64-v8a`) to avoid bundling unused x86 and 32-bit native runtimes.
 - Changes the installed package ID to `com.zl2github.zalithlauncher2`.
 - Changes the app display name to **ZL2 GitHub**.
 - Keeps the upstream Local/offline profile implementation and Turkish translations.
@@ -22,6 +23,8 @@ The upstream launcher already includes Local account creation and offline profil
 ## Build
 
 Push a commit to `main`, or start **Build Android APK** from the Actions tab. The workflow checks out the pinned upstream tag, applies the small package/name patch, builds the debug variant, tests it, scans it, and publishes the APK if every required step passes.
+
+The published APK targets 64-bit ARM Android devices (`arm64-v8a`).
 
 The APK is named:
 
