@@ -44,7 +44,7 @@ jobs:
           cache-dependency-path: upstream/gradle/libs.versions.toml
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Prepare recode source and verify Local account code
         run: python3 tools/prepare_source.py upstream
