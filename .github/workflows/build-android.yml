@@ -94,7 +94,9 @@ jobs:
 
       - name: Build ARM64 debug APK
         working-directory: upstream
-        run: ./gradlew --no-daemon --stacktrace -Darch=arm64 :ZalithLauncher:assembleDebug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace -Darch=arm64 :ZalithLauncher:assembleDebug
 
       - name: Verify APK package ID and signature
         id: apk
