@@ -14,20 +14,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source-scan:
+    name: Scan upstream source with ClamAV
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout pinned latest stable ZalithLauncher2 source
+        uses: actions/checkout@v7
+        with:
+          repository: ZalithLauncher/ZalithLauncher2
+          ref: 2.8.2
+          path: upstream
+          persist-credentials: false
+
+      - name: Install and update ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          sudo freshclam
+
+      - name: Scan upstream source tree
+        run: sudo clamscan --recursive --infected --no-summary upstream
+
   build:
-    name: Test, build and scan
+    name: Test, build and scan APK
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: read
-
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Checkout pinned ZalithLauncher2 source
+      - name: Checkout pinned latest stable ZalithLauncher2 source
         uses: actions/checkout@v7
         with:
           repository: ZalithLauncher/ZalithLauncher2
@@ -53,14 +77,6 @@ jobs:
         run: |
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platform-tools" "ndk;25.2.9519653"
-
-      - name: Scan source tree with ClamAV
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes clamav
-          sudo systemctl stop clamav-freshclam 2>/dev/null || true
-          sudo freshclam
-          sudo clamscan --recursive --infected --no-summary upstream
 
       - name: Run unit tests and build debug APK
         working-directory: upstream
@@ -95,7 +111,12 @@ jobs:
           sha256sum dist/com.zl2github.zalithlauncher2.apk > dist/SHA256SUMS.txt
 
       - name: Scan final APK with ClamAV
-        run: sudo clamscan --infected --no-summary dist/com.zl2github.zalithlauncher2.apk
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clamav
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true
+          sudo freshclam
+          sudo clamscan --infected --no-summary dist/com.zl2github.zalithlauncher2.apk
 
       - name: Upload APK and scan checksum
         uses: actions/upload-artifact@v7
@@ -109,11 +130,12 @@ jobs:
 
   publish:
     name: Publish APK release
-    needs: build
+    needs:
+      - build
+      - source-scan
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
       - name: Download verified APK
         uses: actions/download-artifact@v7
@@ -134,4 +156,4 @@ jobs:
             dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "ZL2 Recode ${TAG}" \
-            --notes "Debug build based on ZalithLauncher2 2.8.2. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID and APK signature, and scanned the source and APK with ClamAV."
+            --notes "Debug build based on the latest stable ZalithLauncher2 2.8.2 release. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID and APK signature, and scanned the upstream source and APK with ClamAV."
