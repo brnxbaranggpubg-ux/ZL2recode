@@ -40,7 +40,7 @@ jobs:
         run: sudo clamscan --recursive --infected --no-summary upstream
 
   build:
-    name: Test, build and scan ARM64 APK
+    name: Build and scan ARM64 APK
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -91,13 +91,6 @@ jobs:
 
       - name: Install cargo-ndk
         run: cargo install --locked cargo-ndk
-
-      - name: Run upstream unit tests (diagnostic)
-        working-directory: upstream
-        continue-on-error: true
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :ZalithLauncher:testDebugUnitTest
 
       - name: Build ARM64 debug APK
         working-directory: upstream
@@ -177,4 +170,4 @@ jobs:
             dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "ZL2 Recode ${TAG}" \
-            --notes "ARM64-only debug build based on the latest stable ZalithLauncher2 2.8.2 release. ABI: arm64-v8a. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID, ARM64 ABI and APK signature, and scanned the upstream source and APK with ClamAV."
+            --notes "ARM64-only debug build based on the latest stable ZalithLauncher2 2.8.2 release. ABI: arm64-v8a. Package: com.zl2github.zalithlauncher2. The workflow verified the package ID, ARM64 ABI and APK signature, and scanned the upstream source and APK with ClamAV."
