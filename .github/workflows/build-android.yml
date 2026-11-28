@@ -40,7 +40,7 @@ jobs:
         run: sudo clamscan --recursive --infected --no-summary upstream
 
   build:
-    name: Test, build and scan APK
+    name: Test, build and scan ARM64 APK
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -99,9 +99,9 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :ZalithLauncher:testDebugUnitTest
 
-      - name: Build debug APK
+      - name: Build ARM64 debug APK
         working-directory: upstream
-        run: ./gradlew --no-daemon --stacktrace :ZalithLauncher:assembleDebug
+        run: ./gradlew --no-daemon --stacktrace -Darch=arm64 :ZalithLauncher:assembleDebug
 
       - name: Verify APK package ID and signature
         id: apk
@@ -117,9 +117,13 @@ jobs:
           test -x "$AAPT"
           test -x "$APKSIGNER"
 
-          ACTUAL_ID="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          ACTUAL_ID="$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          NATIVE_CODE="$(printf '%s\n' "$BADGING" | sed -n 's/^native-code: //p' | head -n 1)"
           echo "Detected application ID: $ACTUAL_ID"
+          echo "Detected native ABI: $NATIVE_CODE"
           test "$ACTUAL_ID" = "com.zl2github.zalithlauncher2"
+          test "$NATIVE_CODE" = "'arm64-v8a'"
 
           "$APKSIGNER" verify --verbose "$APK"
 
@@ -173,4 +177,4 @@ jobs:
             dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "ZL2 Recode ${TAG}" \
-            --notes "Debug build based on the latest stable ZalithLauncher2 2.8.2 release. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID and APK signature, and scanned the upstream source and APK with ClamAV."
+            --notes "ARM64-only debug build based on the latest stable ZalithLauncher2 2.8.2 release. ABI: arm64-v8a. Package: com.zl2github.zalithlauncher2. The workflow ran unit tests, verified the package ID, ARM64 ABI and APK signature, and scanned the upstream source and APK with ClamAV."
