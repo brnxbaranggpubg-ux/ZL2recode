@@ -11,7 +11,7 @@ An Android build wrapper for **ZalithLauncher2 2.8.2**, with a separate applicat
 - Changes the installed package ID to `com.zl2github.zalithlauncher2`.
 - Changes the app display name to **ZL2 GitHub**.
 - Keeps the upstream Local/offline profile implementation and Turkish translations.
-- Runs unit tests, verifies the APK package ID and signature, and scans the fetched source and built APK with ClamAV.
+- Verifies the package ID, ARM64 ABI and APK signature, and scans the fetched source and built APK with ClamAV.
 - Publishes a versioned APK release when the workflow succeeds.
 
 The Android namespace is intentionally left as `com.movtery.zalithlauncher` because the upstream source imports its generated `R` and `BuildConfig` classes using that namespace. Only the install-time application ID is changed.
@@ -22,7 +22,7 @@ The upstream launcher already includes Local account creation and offline profil
 
 ## Build
 
-Push a commit to `main`, or start **Build Android APK** from the Actions tab. The workflow checks out the pinned upstream tag, applies the small package/name patch, builds the debug variant, tests it, scans it, and publishes the APK if every required step passes.
+Push a commit to `main`, or start **Build Android APK** from the Actions tab. The workflow checks out the pinned upstream tag, applies the small package/name patch, builds the ARM64 debug variant, checks its package ID, ABI and signature, scans it, and publishes the APK if every required step passes.
 
 The published APK targets 64-bit ARM Android devices (`arm64-v8a`).
 
