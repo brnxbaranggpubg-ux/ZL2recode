@@ -68,8 +68,8 @@ def main() -> None:
     set_property(app_properties, "launcher_app_name", "ZL2 GitHub")
     set_property(app_properties, "launcher_short_name", "ZL2G")
     set_property(app_properties, "url_home", "https://github.com/brnxbaranggpubg-ux/ZL2recode")
-    set_property(app_properties, "launcher_version_code", "200050")
-    set_property(app_properties, "launcher_version_name", "2.8.2-zl2.001")
+    set_property(app_properties, "launcher_version_code", "200060")
+    set_property(app_properties, "launcher_version_name", "2.8.2-zl2.002")
 
     # Guard the requested account functionality: fail rather than silently build
     # if a future upstream change removes the Local account implementation.
